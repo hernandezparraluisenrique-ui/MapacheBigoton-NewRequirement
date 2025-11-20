@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Citas</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background: #f2f2f2;
+    }
+    .btn {
+      padding: 5px 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin: 0 2px;
+    }
+    .btn-edit {
+      background: #ffc107;
+      color: black;
+    }
+    .btn-delete {
+      background: #dc3545;
+      color: white;
+    }
+    .fab {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      background-color: #007bff;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+      transition: background 0.3s;
+      z-index: 1000;
+    }
+    .fab:hover {
+      background-color: #0056b3;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.6);
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+    }
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      width: 400px;
+      max-width: 90%;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+    .modal-header {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+    .modal input, .modal select {
+      width: 100%;
+      margin: 8px 0;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .close-btn {
+      background: red;
+      color: white;
+      margin-right: 5px;
+    }
+    .save-btn {
+      background: #007bff;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <nav>
+      <ul>
+        <li><a href="principal.html">Dashboard</a></li>
+        <li><a href="agendas.html">Agendas</a></li>
+        <li><a href="citas.html">Citas</a></li>
+        <li><a href="servicios.html">Servicios</a></li>
+        <li><a href="clientes.html">Clientes</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <div class="main-content">
+    <div class="topbar">
+      <h1>MAPACHE BIGOTÓN</h1>
+      <div class="user-menu">
+        <div class="user-info" id="user-info">
+          <span id="user-name">Usuario</span> 👤
+        </div>
+        <ul class="dropdown" id="dropdown-menu">
+          <li><a href="#">Mi perfil</a></li>
+          <li><a href="#">Configuración</a></li>
+          <li><a href="login.html">Cerrar sesión</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <section class="table-section">
+      <h2>Citas</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Cliente</th>
+            <th>Teléfono</th>
+            <th>Servicio</th>
+            <th>Costo</th>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="data-table"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="fab" id="fab">+</div>
+
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <div class="modal-header">Nueva Cita</div>
+      <input type="hidden" id="cita-id">
+      <select id="cliente">
+        <option value="" disabled selected>Selecciona un cliente</option>
+      </select>
+      <select id="servicio">
+        <option value="" disabled selected>Selecciona un servicio</option>
+      </select>
+      <input type="date" id="fecha">
+      <input type="time" id="hora">
+      <div style="margin-top:10px; text-align:right;">
+        <button class="close-btn" id="closeModal">Cancelar</button>
+        <button class="save-btn" id="saveCita">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_CITA = 'http://localhost:9090/cita';
+    const API_CLIENTE = 'http://localhost:9090/cliente';
+    const API_SERVICIO = 'http://localhost:9090/servicio';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCitas();
+
+      document.getElementById('fab').addEventListener('click', () => {
+        document.getElementById('modal').style.display = 'flex';
+        document.getElementById('cita-id').value = '';
+        document.getElementById('fecha').value = '';
+        document.getElementById('hora').value = '';
+        loadClientes();
+        loadServicios();
+      });
+
+      document.getElementById('closeModal').addEventListener('click', () => {
+        document.getElementById('modal').style.display = 'none';
+      });
+
+      document.getElementById('saveCita').addEventListener('click', () => {
+        const id = document.getElementById('cita-id').value;
+        const clienteId = document.getElementById('cliente').value;
+        const servicioId = document.getElementById('servicio').value;
+        const fecha = document.getElementById('fecha').value;
+        const hora = document.getElementById('hora').value;
+
+        const cita = {
+          cliente: { idCliente: clienteId },
+          servicio: { idServicio: servicioId },
+          fecha,
+          hora
+        };
+
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `${API_CITA}/${id}` : API_CITA;
+
+        fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cita)
+        })
+        .then(() => {
+          document.getElementById('modal').style.display = 'none';
+          loadCitas();
+        });
+      });
+    });
+
+    function loadCitas() {
+      fetch(API_CITA)
+        .then(res => res.json())
+        .then(citas => {
+          const table = document.getElementById('data-table');
+          table.innerHTML = '';
+          citas.forEach(cita => {
+            table.innerHTML += `
+              <tr>
+                <td>${cita.idCita}</td>
+                <td>${cita.cliente.nombre}</td>
+                <td>${cita.cliente.telefono}</td>
+                <td>${cita.servicio.servicio}</td>
+                <td>$${cita.servicio.costo.toFixed(2)}</td>
+                <td>${cita.fecha}</td>
+                <td>${cita.hora}</td>
+                <td>
+                  <button class="btn btn-edit" onclick="editCita(${cita.idCita}, ${cita.cliente.idCliente}, ${cita.servicio.idServicio}, '${cita.fecha}', '${cita.hora}')">Editar</button>
+                  <button class="btn btn-delete" onclick="deleteCita(${cita.idCita})">Eliminar</button>
+                </td>
+              </tr>
+            `;
+          });
+        });
+    }
+
+    function editCita(id, clienteId, servicioId, fecha, hora) {
+      document.getElementById('modal').style.display = 'flex';
+      document.getElementById('cita-id').value = id;
+      document.getElementById('cliente').value = clienteId;
+      document.getElementById('servicio').value = servicioId;
+      document.getElementById('fecha').value = fecha;
+      document.getElementById('hora').value = hora;
+      loadClientes();
+      loadServicios();
+    }
+
+    function deleteCita(id) {
+      fetch(`${API_CITA}/${id}`, { method: 'DELETE' })
+        .then(() => loadCitas());
+    }
+
+    function loadClientes(){
+      fetch(API_CLIENTE)
+        .then(res => res.json())
+        .then(clientes => {
+          const select = document.getElementById('cliente');
+          select.innerHTML = '<option value="" disabled selected>Selecciona un cliente</option>';
+          clientes.forEach(c => {
+            select.innerHTML += `<option value="${c.idCliente}">${c.nombre}</option>`;
+          });
+        });
+    }
+
+    function loadServicios() {
+      fetch(API_SERVICIO)
+        .then(res => res.json())
+        .then(servicios => {
+          const select = document.getElementById('servicio');
+          select.innerHTML = '<option value="" disabled selected>Selecciona un servicio</option>';
+          servicios.forEach(s => {
+            select.innerHTML += `<option value="${s.idServicio}">${s.servicio}</option>`;
+          });
+        });
+    }
+  </script>
+</body>
+</html>

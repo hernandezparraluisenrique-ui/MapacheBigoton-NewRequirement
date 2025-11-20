@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Barberos</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Botón flotante */
+    .fab {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: #007BFF;
+      color: white;
+      font-size: 32px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      transition: background 0.3s;
+      z-index: 150;
+    }
+
+    .fab:hover {
+      background: #0056b3;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 200;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      width: 400px;
+      max-width: 90%;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    }
+
+    .modal-content h3 {
+      margin-top: 0;
+    }
+
+    .modal-content input {
+      margin-top: 10px;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+
+    .modal-content button {
+      margin-top: 20px;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #007BFF;
+      color: white;
+      font-size: 16px;
+    }
+
+    .close-btn {
+      background: #6c757d;
+      margin-left: 10px;
+    }
+
+    .close-btn:hover {
+      background: #5a6268;
+    }
+
+    /* Botones de acción en tabla */
+    .action-btn {
+      padding: 5px 10px;
+      margin: 0 5px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .edit-btn {
+      background: #28a745;
+      color: white;
+    }
+
+    .edit-btn:hover {
+      background: #218838;
+    }
+
+    .delete-btn {
+      background: #dc3545;
+      color: white;
+    }
+
+    .delete-btn:hover {
+      background: #c82333;
+    }
+
+    .message {
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .message.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .message.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+  </style>
+</head>
+<body>
+  <!--Barra lateral-->
+  <aside class="sidebar">
+    <nav>
+      <ul>
+        <li><a href="principal.html">Dashboard</a></li>
+        <li><a href="agendas.html">Agendas</a></li>
+        <li><a href="citas.html">Citas</a></li>
+        <li><a href="servicios.html">Servicios</a></li>
+        <li><a href="clientes.html">Clientes</a></li>
+        <li><a href="barberos.html">Barberos</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <!-- Contenido principal -->
+  <div class="main-content">
+    <div class="topbar">
+      <h1>MAPACHE BIGOTÓN</h1>
+      <div class="user-menu">
+        <div class="user-info" id="user-info">
+          <span id="user-name">Usuario</span>👤
+        </div>
+        <ul class="dropdown" id="dropdown-menu">
+          <li><a href="#">Mi perfil</a></li>
+          <li><a href="#">Configuración</a></li>
+          <li><a href="login.html">Cerrar sesión</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Mensajes -->
+    <div class="message" id="message"></div>
+
+    <!-- Tabla -->
+    <section class="table-section">
+      <h2>Barberos</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="data-table">
+          <tr>
+            <td colspan="3" style="text-align: center;">Cargando...</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Botón flotante -->
+  <button class="fab" id="openModal">+</button>
+
+  <!-- Modal -->
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <h3 id="modal-title">Nuevo Barbero</h3>
+      <form id="barbero-form">
+        <input type="hidden" id="barbero-id">
+        <input 
+          type="text" 
+          id="barbero-nombre" 
+          placeholder="Nombre del barbero"
+          required
+          autocomplete="off">
+        <div>
+          <button type="submit" id="submit-btn">Guardar</button>
+          <button type="button" class="close-btn" id="closeModal">Cerrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8080/barbero';
+
+    document.addEventListener("DOMContentLoaded", () => {
+      // Dropdown del usuario
+      const userInfo = document.getElementById("user-info");
+      const dropdown = document.getElementById("dropdown-menu");
+
+      if (userInfo && dropdown) {
+        userInfo.addEventListener("click", (e) => {
+          e.stopPropagation();
+          dropdown.classList.toggle("show");
+        });
+
+        document.addEventListener("click", () => {
+          dropdown.classList.remove("show");
+        });
+      }
+
+      // Modal
+      const openModal = document.getElementById("openModal");
+      const modal = document.getElementById("modal");
+      const closeModal = document.getElementById("closeModal");
+      const barberoForm = document.getElementById("barbero-form");
+      const modalTitle = document.getElementById("modal-title");
+
+      openModal.addEventListener("click", () => {
+        modalTitle.textContent = "Nuevo Barbero";
+        barberoForm.reset();
+        document.getElementById("barbero-id").value = "";
+        modal.style.display = "flex";
+      });
+
+      closeModal.addEventListener("click", () => {
+        modal.style.display = "none";
+      });
+
+      window.addEventListener("click", (e) => {
+        if (e.target === modal) {
+          modal.style.display = "none";
+        }
+      });
+
+      // Cargar barberos
+      loadBarberos();
+
+      // Submit form
+      barberoForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const id = document.getElementById("barbero-id").value;
+        const nombre = document.getElementById("barbero-nombre").value;
+
+        if (id) {
+          await updateBarbero(id, nombre);
+        } else {
+          await createBarbero(nombre);
+        }
+      });
+    });
+
+    // Función para cargar barberos
+    async function loadBarberos() {
+      try {
+        const response = await fetch(API_URL);
+        if (!response.ok) throw new Error('Error al cargar barberos');
+        
+        const barberos = await response.json();
+        const tableBody = document.getElementById("data-table");
+        
+        if (barberos.length === 0) {
+          tableBody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No hay barberos registrados</td></tr>';
+          return;
+        }
+
+        tableBody.innerHTML = barberos.map(barbero => `
+          <tr>
+            <td>${barbero.id}</td>
+            <td>${barbero.nombre}</td>
+            <td>
+              <button class="action-btn edit-btn" onclick="editBarbero(${barbero.id}, '${barbero.nombre}')">Editar</button>
+              <button class="action-btn delete-btn" onclick="deleteBarbero(${barbero.id})">Eliminar</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (error) {
+        console.error('Error:', error);
+        showMessage('Error al cargar los barberos', 'error');
+        document.getElementById("data-table").innerHTML = '<tr><td colspan="3" style="text-align: center;">Error al cargar datos</td></tr>';
+      }
+    }
+
+    // Función para crear barbero
+    async function createBarbero(nombre) {
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ nombre })
+        });
+
+        if (!response.ok) throw new Error('Error al crear barbero');
+
+        showMessage('Barbero creado exitosamente', 'success');
+        document.getElementById("modal").style.display = "none";
+        loadBarberos();
+      } catch (error) {
+        console.error('Error:', error);
+        showMessage('Error al crear el barbero', 'error');
+      }
+    }
+
+    // Función para editar barbero
+    function editBarbero(id, nombre) {
+      document.getElementById("modal-title").textContent = "Editar Barbero";
+      document.getElementById("barbero-id").value = id;
+      document.getElementById("barbero-nombre").value = nombre;
+      document.getElementById("modal").style.display = "flex";
+    }
+
+    // Función para actualizar barbero
+    async function updateBarbero(id, nombre) {
+      try {
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ nombre })
+        });
+
+        if (!response.ok) throw new Error('Error al actualizar barbero');
+
+        showMessage('Barbero actualizado exitosamente', 'success');
+        document.getElementById("modal").style.display = "none";
+        loadBarberos();
+      } catch (error) {
+        console.error('Error:', error);
+        showMessage('Error al actualizar el barbero', 'error');
+      }
+    }
+
+    // Función para eliminar barbero
+    async function deleteBarbero(id) {
+      if (!confirm('¿Estás seguro de eliminar este barbero?')) return;
+
+      try {
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (!response.ok) throw new Error('Error al eliminar barbero');
+
+        showMessage('Barbero eliminado exitosamente', 'success');
+        loadBarberos();
+      } catch (error) {
+        console.error('Error:', error);
+        showMessage('Error al eliminar el barbero', 'error');
+      }
+    }
+
+    // Función para mostrar mensajes
+    function showMessage(text, type) {
+      const messageDiv = document.getElementById("message");
+      messageDiv.textContent = text;
+      messageDiv.className = `message ${type}`;
+      messageDiv.style.display = "block";
+
+      setTimeout(() => {
+        messageDiv.style.display = "none";
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
